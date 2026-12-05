@@ -40,8 +40,8 @@ jobs:
 
       - name: Lint
         run: |
-          uv run ruff check src tests
-          uv run ruff format --check src tests
+          uv run ruff check src tests evals
+          uv run ruff format --check src tests evals
 
       - name: Tests
         run: uv run pytest -v

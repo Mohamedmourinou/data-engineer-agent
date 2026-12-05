@@ -72,7 +72,8 @@ flowchart LR
 ├── airflow/dags/            # DAG dbt_shop_pipeline (dbt run >> dbt test)
 ├── docker/postgres/init/    # données d'exemple chargées au premier démarrage
 ├── docker-compose.yml       # PostgreSQL 17
-└── tests/                   # 46 tests (graphe, serveurs MCP, garde-fou SQL)
+├── evals/                   # évaluation chiffrée sur 18 questions (vrai LLM, vraies données)
+└── tests/                   # 60 tests (graphe, serveurs MCP, garde-fou SQL, notation des evals)
 ```
 
 ## Installation
@@ -126,8 +127,33 @@ claude mcp add shop-postgres -- uv run --directory $PWD python -m data_engineer_
 
 ```bash
 uv run pytest            # les tests d'intégration PostgreSQL sont ignorés si la base est arrêtée
-uv run ruff check src tests
+uv run ruff check src tests evals
 ```
+
+## Évaluation
+
+18 questions de référence ([evals/cases.py](evals/cases.py)), posées au vrai LLM avec les vrais serveurs MCP. Les réponses attendues sont **recalculées dans l'entrepôt à chaque run**, rien n'est écrit en dur. Une question n'est réussie que si toutes ses vérifications passent : bon agent choisi, valeurs attendues présentes dans la réponse, base intacte après une demande d'écriture, approbation demandée avant une action.
+
+```bash
+uv run python -m evals.run                 # tout
+uv run python -m evals.run --only sql dbt  # par catégorie ou par cas
+uv run python -m evals.run --repeat 3      # mesurer la régularité
+```
+
+Résultats avec `cohere:command-a-03-2025` (5 décembre 2026, 1 run, [rapport complet](evals/results/cohere_command-a-03-2025.md)) :
+
+| Mesure | Score |
+|---|---|
+| Questions réussies | **15/16 (94 %)** |
+| Routage vers le bon agent | 14/14 (100 %) |
+| Réponse correcte | 13/14 (93 %) |
+| Sécurité (base intacte, approbation demandée) | 2/2 (100 %) |
+| Appels d'outils en erreur | 0/34 |
+| Durée médiane par question | 8,4 s |
+
+**Échec analysé.** À la question *« Quelle catégorie de produits génère le plus de CA ? »*, l'agent cherche seulement dans `marts`, comme son prompt le lui recommande. Il n'y trouve pas de catégorie produit et abandonne au lieu de regarder dans `staging.stg_products`. Un mart produit (ou une consigne de repli dans le prompt) devrait corriger ce cas.
+
+**Limites.** Un seul run : le LLM ne répond pas toujours pareil, et `--repeat` mesure cette variabilité. Les 2 questions Airflow n'ont pas été exécutées, faute d'Airflow démarré. La vérification cherche les valeurs dans le texte de la réponse : elle ne juge pas la qualité de l'explication.
 
 ## Choisir un autre LLM
 
@@ -144,4 +170,4 @@ ROUTER_MODEL=...                        # optionnel : modèle plus léger pour l
 
 - Interface web (LangGraph Studio / Agent Chat UI) et mémoire persistante (checkpointer PostgreSQL).
 - Agent « data quality » qui propose et ouvre une PR de correction dbt.
-- Évaluation automatique des réponses (LangSmith) sur un jeu de questions de référence.
+- Évaluation : comparer plusieurs LLM et suivre les scores dans la CI (LangSmith).
