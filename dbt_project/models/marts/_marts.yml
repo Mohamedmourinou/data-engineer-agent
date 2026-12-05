@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: One row per order with amounts. is_revenue = completed or shipped.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+  - name: dim_customers
+    description: One row per customer with lifetime value and order history.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+  - name: mart_daily_revenue
+    description: Daily revenue from completed and shipped orders.
+    columns:
+      - name: order_date
+        data_tests: [unique, not_null]

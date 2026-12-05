@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    description: Raw e-commerce data loaded by the application.
+    tables:
+      - name: customers
+      - name: products
+      - name: orders
+      - name: order_items

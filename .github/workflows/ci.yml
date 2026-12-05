@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: de_agent
+          POSTGRES_PASSWORD: de_agent
+          POSTGRES_DB: shop
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U de_agent -d shop"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Load sample data
+        run: |
+          sudo apt-get install -y -qq postgresql-client
+          PGPASSWORD=de_agent psql -h localhost -p 5433 -U de_agent -d shop \
+            -v ON_ERROR_STOP=1 -f docker/postgres/init/01_raw_data.sql
+
+      - name: Lint
+        run: |
+          uv run ruff check src tests
+          uv run ruff format --check src tests
+
+      - name: Tests
+        run: uv run pytest -v
